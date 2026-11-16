@@ -2,7 +2,7 @@
 """
 Gold Dominator Crypto Arbitrage Bot
 Scans BTC price across 10+ exchanges, spots mispricings in real time.
-Paper trading by default — set LIVE_MODE=True + add API keys to execute real trades.
+Paper trading by default — set PAPER_MODE=False + add API keys to execute real trades.
 
 Exchange APIs used directly (no ccxt needed): Binance, Kraken, Coinbase, KuCoin,
 OKX, Bybit, Bitfinex, Gemini, Bitstamp, Huobi/HTX, Gate.io, MEXC
@@ -267,6 +267,7 @@ def main():
     print("\nStarting scan... (Ctrl+C to stop)\n")
 
     scan_count = 0
+    seen_pairs: set = set()  # opportunities already logged in the previous scan
     try:
         while True:
             scan_count += 1
@@ -282,12 +283,18 @@ def main():
             display_prices(prices)
             display_opportunities(opps)
 
+            current_pairs = {(o.buy_exchange, o.sell_exchange) for o in opps}
             for opp in opps:
+                # Log an opportunity once while it persists; re-logging every
+                # scan inflated the cumulative paper P&L.
+                if (opp.buy_exchange, opp.sell_exchange) in seen_pairs:
+                    continue
                 entry = log_opportunity(opp)
                 if not PAPER_MODE:
                     # Placeholder for live execution
                     print(f"  [LIVE] Would execute: {entry}")
 
+            seen_pairs = current_pairs
             print(f"\n  Scan #{scan_count} | {len(prices)}/{len(EXCHANGES)} exchanges online")
             time.sleep(SCAN_INTERVAL)
 
